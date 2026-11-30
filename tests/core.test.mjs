@@ -18,6 +18,20 @@ test('search percent-encodes keywords and keeps SFW discovery explicit', () => {
 test('latest sorting omits toplist-only options', () => {
   assert.equal(core.searchPath({ text: '', sorting: 'date_added', page: 1 }), '/search?purity=100&categories=111&order=desc&sorting=date_added&page=1');
 });
+test('Wallhaven orientation combines with keyword, purity, sorting and pagination', () => {
+  const query = { text: 'night sky', sorting: 'toplist', page: 2, topRange: '3d', purity: '110' };
+  for (const orientation of ['all', 'landscape', 'portrait']) {
+    const params = new URL('https://wallhaven.cc' + core.searchPath({ ...query, orientation })).searchParams;
+    assert.equal(params.get('ratios'), orientation === 'all' ? null : orientation);
+    assert.equal(params.get('q'), 'night sky');
+    assert.equal(params.get('sorting'), 'toplist');
+    assert.equal(params.get('topRange'), '3d');
+    assert.equal(params.get('categories'), '111');
+    assert.equal(params.get('purity'), '110');
+    assert.equal(params.get('page'), '2');
+  }
+  assert.throws(() => core.searchPath({ ...query, orientation: 'portrait&page=1' }), /壁纸方向无效/);
+});
 test('Wallhaven exposes every official search sort and keeps Hot separate from Toplist', () => {
   const expected = ['hot', 'date_added', 'toplist', 'random', 'views', 'favorites', 'relevance'];
   assert.deepEqual(core.WALLHAVEN_SORT_OPTIONS.map(({ id }) => id), expected);

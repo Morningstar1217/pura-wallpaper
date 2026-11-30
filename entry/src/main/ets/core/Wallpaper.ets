@@ -61,6 +61,7 @@ export interface SearchQuery {
   page: number;
   purity?: string;
   categories?: string;
+  orientation?: string;
   topRange?: string;
 }
 
@@ -152,6 +153,12 @@ export function searchPath(query: SearchQuery): string {
   const purity = validatePurity(query.purity ?? '100');
   const categories = validateCategories(query.categories ?? ALL_WALLHAVEN_CATEGORIES);
   let path = '/search?purity=' + purity + '&categories=' + categories + '&order=desc&sorting=' + sorting + '&page=' + page;
+  const orientation = query.orientation ?? 'all';
+  if (orientation === 'landscape' || orientation === 'portrait') {
+    path += '&ratios=' + orientation;
+  } else if (orientation !== 'all') {
+    throw new Error('壁纸方向无效');
+  }
   if (sorting === 'toplist') {
     const topRange = query.topRange ?? DEFAULT_WALLHAVEN_TOP_RANGE;
     if (wallhavenOptionLabel(WALLHAVEN_TOP_RANGES, topRange).length === 0) throw new Error('排行榜时间无效');

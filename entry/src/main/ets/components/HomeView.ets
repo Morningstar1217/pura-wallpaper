@@ -1,12 +1,12 @@
 import { BackButton } from './BackButton';
 import { Wallpaper, WallpaperPage, Collection, appendWallpapers, togglePurity, purityLabel,
-  ALL_WALLHAVEN_CATEGORIES, toggleCategory, WALLHAVEN_SORT_OPTIONS, WALLHAVEN_TOP_RANGES,
+  WALLHAVEN_SORT_OPTIONS, WALLHAVEN_TOP_RANGES,
   DEFAULT_WALLHAVEN_TOP_RANGE, WallhavenSearchOption, wallhavenOptionLabel } from '../core/Wallpaper';
 import { GALLERY_TOPICS, GalleryTopic } from '../core/Gallery360';
 import { WallhavenService } from '../services/WallhavenService';
 import { Gallery360Service } from '../services/Gallery360Service';
-import { GallerySource, gallerySourceLabel } from '../core/GallerySource';
-import { MainTitle, SettingsButton } from './MainTitle';
+import { GallerySource } from '../core/GallerySource';
+import { SettingsButton } from './MainTitle';
 import { FLOATING_NAV_CONTENT_INSET, NavigationScroll } from '../core/FloatingNavigation';
 
 @Component
@@ -28,7 +28,7 @@ export struct HomeView {
   @State private sorting: string = 'hot';
   @State private topRange: string = DEFAULT_WALLHAVEN_TOP_RANGE;
   @State private purity: string = '100';
-  @State private categories: string = ALL_WALLHAVEN_CATEGORIES;
+  @State private orientation: string = 'all';
   @State private tokenAvailable: boolean = false;
   @State private query: string = '';
   @State private submittedQuery: string = '';
@@ -114,7 +114,7 @@ export struct HomeView {
     }
     if (this.source === GallerySource.Gallery360) return this.gallery.search(this.submittedQuery, this.topic, page);
     return this.service.search({ text: this.submittedQuery, sorting: this.sorting, page: page, purity: this.purity,
-      categories: this.categories, topRange: this.topRange });
+      orientation: this.orientation, topRange: this.topRange });
   }
 
   private isRandomGallery(): boolean {
@@ -188,27 +188,26 @@ export struct HomeView {
   }
 
   @Builder
-  private filterTab(label: string, topicId: string, categoryIndex: number) {
+  private filterTab(label: string, id: string) {
     Button(label, { type: ButtonType.Normal })
       .height(34).padding({ left: 11, right: 11 }).borderRadius(17).fontSize(14)
-      .backgroundColor(this.isFilterSelected(topicId, categoryIndex) ? $r('app.color.accent_panel') : Color.Transparent)
-      .fontColor(this.isFilterSelected(topicId, categoryIndex) ? $r('app.color.accent') : $r('app.color.muted'))
-      .fontWeight(this.isFilterSelected(topicId, categoryIndex) ? FontWeight.Medium : FontWeight.Regular)
-      .accessibilitySelected(this.isFilterSelected(topicId, categoryIndex)).onClick(() => {
-        if (categoryIndex >= 0) this.selectCategory(categoryIndex);
-        else this.selectTopic(topicId);
+      .backgroundColor(this.isFilterSelected(id) ? $r('app.color.accent_panel') : Color.Transparent)
+      .fontColor(this.isFilterSelected(id) ? $r('app.color.accent') : $r('app.color.muted'))
+      .fontWeight(this.isFilterSelected(id) ? FontWeight.Medium : FontWeight.Regular)
+      .accessibilitySelected(this.isFilterSelected(id)).onClick(() => {
+        if (this.source === GallerySource.Wallhaven) this.selectOrientation(id);
+        else this.selectTopic(id);
       })
   }
 
-  private isFilterSelected(topicId: string, categoryIndex: number): boolean {
-    return categoryIndex >= 0 ? this.categories.charAt(categoryIndex) === '1' :
-      this.submittedQuery.length === 0 && this.topic === topicId;
+  private isFilterSelected(id: string): boolean {
+    if (this.source === GallerySource.Wallhaven) return this.orientation === id;
+    return this.submittedQuery.length === 0 && this.topic === id;
   }
 
-  private selectCategory(index: number): void {
-    const next = toggleCategory(this.categories, index);
-    if (next === this.categories) return;
-    this.categories = next;
+  private selectOrientation(orientation: string): void {
+    if (this.orientation === orientation) return;
+    this.orientation = orientation;
     this.reload();
   }
 
@@ -306,7 +305,9 @@ export struct HomeView {
 
   @Builder
   private wallpaperImage(item: Wallpaper) {
-    Image(item.thumbs.large).width('100%').aspectRatio(0.79)
+    Image(item.thumbs.large).width('100%')
+      .aspectRatio(!this.collectionsMode && this.source === GallerySource.Wallhaven &&
+        this.orientation === 'landscape' ? 16 / 9 : 0.79)
       .objectFit(ImageFit.Cover).borderRadius(14).backgroundColor($r('app.color.control_fill'))
       .accessibilityLevel('no')
   }
@@ -351,14 +352,14 @@ export struct HomeView {
           if (this.source === GallerySource.Gallery360) {
             Row({ space: 8 }) {
               ForEach(GALLERY_TOPICS, (topic: GalleryTopic) => {
-                this.filterTab(topic.label, topic.id, -1)
+                this.filterTab(topic.label, topic.id)
               }, (topic: GalleryTopic) => topic.id)
             }.height(44).alignItems(VerticalAlign.Center)
           } else {
             Row({ space: 8 }) {
-              this.filterTab('通用', '', 0)
-              this.filterTab('动漫', '', 1)
-              this.filterTab('人物', '', 2)
+              this.filterTab('全部', 'all')
+              this.filterTab('横版', 'landscape')
+              this.filterTab('竖版', 'portrait')
             }.height(44).alignItems(VerticalAlign.Center)
           }
         }.layoutWeight(1).height(44).align(Alignment.Start)
@@ -433,16 +434,6 @@ export struct HomeView {
   @Builder
   private galleryList() {
     List({ scroller: this.gridScroller }) {
-      ListItemGroup() {
-        ListItem() {
-          Column({ space: 4 }) {
-            MainTitle({ title: '图库', showSettings: false })
-            Text('来源：' + gallerySourceLabel(this.source) + (this.submittedQuery.length > 0 ?
-              ' · 搜索：' + this.submittedQuery : '')).width('100%').fontSize(13)
-              .fontColor($r('app.color.muted')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          }.width('100%').padding({ bottom: 4 })
-        }
-      }
       ListItemGroup({ header: this.galleryFilters(), footer: this.galleryFooter(), space: 14 }) {
         ForEach(this.wallpapers, (item: Wallpaper) => {
           ListItem() {
